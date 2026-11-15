@@ -1,17 +1,16 @@
 /*
-- ============================================================================
-- CONTROL DE VERSIONES
-- ============================================================================
-- Estado           : MODIFICACIÓN / INTEGRACIÓN SEMANA 15
-- Archivo          : RegistroIncidenciasActivity.kt
-- Ruta             : app/src/main/java/sv/edu/utec/etps1/holamundoandroid/RegistroIncidenciasActivity.kt
-- Versión          : V0.13
-- Fecha            : 2026-11-05
-- Propósito Técnico: Conservación del estado de la interfaz (campos y diálogo)
--                    ante la recreación de la Activity (rotación) usando rememberSaveable.
-- ============================================================================
- */
-
+* ============================================================================
+* CONTROL DE VERSIONES
+* ============================================================================
+* Estado           : MODIFICACIÓN / INTEGRACIÓN SEMANA 16
+* Archivo          : RegistroIncidenciasActivity.kt
+* Ruta             : app/src/main/java/sv/edu/utec/etps1/holamundoandroid/RegistroIncidenciasActivity.kt
+* Versión          : V0.14
+* Fecha            : 2026-11-14
+* Propósito Técnico: Desacoplamiento del estado del formulario y eventos de UI
+*                    mediante IncidenciaViewModel (Unidirectional Data Flow).
+* ============================================================================
+*/
 package sv.edu.utec.etps1.holamundoandroid
 
 import android.app.Activity
@@ -45,11 +44,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable // <-- IMPORT AGREGADO
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -58,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import sv.edu.utec.etps1.holamundoandroid.ui.components.SensorAcelerometroCard
 import sv.edu.utec.etps1.holamundoandroid.ui.theme.HolaMundoAndroidTheme
 
@@ -73,7 +68,7 @@ class RegistroIncidenciasActivity : ComponentActivity() {
 }
 
 @Composable
-fun RegistroIncidenciasApp() {
+fun RegistroIncidenciasApp(vm: IncidenciaViewModel = viewModel()) {
     val context = LocalContext.current
     val activity = context as? Activity
 
@@ -84,18 +79,8 @@ fun RegistroIncidenciasApp() {
     val departamentoSimulado = "Contabilidad"
 
     // ======================================================
-    // LÍMITES DE CARACTERES
+    // ESTADO EXCLUSIVO DE UI (SCROLL)
     // ======================================================
-    val maxTitulo = 50
-    val maxDescripcion = 200
-
-    // ======================================================
-    // ESTADOS LOCALES DE CAMPOS Y DIÁLOGO (SEMANA 15)
-    // ======================================================
-    var tituloProblem by rememberSaveable { mutableStateOf("") }
-    var descripcionProblem by rememberSaveable { mutableStateOf("") }
-    var mostrarDialogo by rememberSaveable { mutableStateOf(false) }
-
     val scrollState = rememberScrollState()
 
     Column(
@@ -140,18 +125,18 @@ fun RegistroIncidenciasApp() {
         )
 
         // ==================================================
-        // CAMPO 1: TÍTULO CON VALIDACIÓN DE CARACTERES
+        // CAMPO 1: TÍTULO CONECTADO AL VIEWMODEL
         // ==================================================
         OutlinedTextField(
-            value = tituloProblem,
-            onValueChange = { if (it.length <= maxTitulo) tituloProblem = it },
+            value = vm.tituloProblem,
+            onValueChange = vm::actualizarTitulo,
             label = { Text("¿Qué problemas estás presentando?") },
             placeholder = { Text("Ej: Cálculo de retenciones de liquidación") },
             supportingText = {
                 Text(
-                    text = "${tituloProblem.length} / $maxTitulo car.",
+                    text = "${vm.tituloProblem.length} / ${vm.maxTitulo} car.",
                     modifier = Modifier.fillMaxWidth(),
-                    color = if (tituloProblem.length == maxTitulo) Color.Red else Color.Gray
+                    color = if (vm.tituloProblem.length == vm.maxTitulo) Color.Red else Color.Gray
                 )
             },
             modifier = Modifier.fillMaxWidth(),
@@ -161,18 +146,18 @@ fun RegistroIncidenciasApp() {
         Spacer(modifier = Modifier.height(8.dp))
 
         // ==================================================
-        // CAMPO 2: DESCRIPCIÓN CON VALIDACIÓN DE CARACTERES
+        // CAMPO 2: DESCRIPCIÓN CONECTADA AL VIEWMODEL
         // ==================================================
         OutlinedTextField(
-            value = descripcionProblem,
-            onValueChange = { if (it.length <= maxDescripcion) descripcionProblem = it },
+            value = vm.descripcionProblem,
+            onValueChange = vm::actualizarDescripcion,
             label = { Text("Descríbenos el problema") },
             placeholder = { Text("Ej: Al momento de realizar la liquidación el cálculo de retenciones no es correcto") },
             supportingText = {
                 Text(
-                    text = "${descripcionProblem.length} / $maxDescripcion car.",
+                    text = "${vm.descripcionProblem.length} / ${vm.maxDescripcion} car.",
                     modifier = Modifier.fillMaxWidth(),
-                    color = if (descripcionProblem.length == maxDescripcion) Color.Red else Color.Gray
+                    color = if (vm.descripcionProblem.length == vm.maxDescripcion) Color.Red else Color.Gray
                 )
             },
             modifier = Modifier.fillMaxWidth(),
@@ -189,7 +174,7 @@ fun RegistroIncidenciasApp() {
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            // Botón Cancelar (Rojo / Cierra actividad y regresa)
+            // Botón Cancelar
             OutlinedButton(
                 onClick = {
                     activity?.finish()
@@ -208,12 +193,10 @@ fun RegistroIncidenciasApp() {
 
             Spacer(modifier = Modifier.width(12.dp))
 
-            // Botón Reportar (Verde / Muestra PopUp)
+            // Botón Reportar (Delega validación al ViewModel)
             Button(
                 onClick = {
-                    if (tituloProblem.isNotBlank() && descripcionProblem.isNotBlank()) {
-                        mostrarDialogo = true
-                    } else {
+                    if (!vm.intentarReportar()) {
                         Toast.makeText(context, "Por favor completa todos los campos", Toast.LENGTH_SHORT).show()
                     }
                 },
@@ -234,7 +217,7 @@ fun RegistroIncidenciasApp() {
     // ======================================================
     // POPUP DE CONFIRMACIÓN (AlertDialog)
     // ======================================================
-    if (mostrarDialogo) {
+    if (vm.mostrarDialogo) {
         AlertDialog(
             onDismissRequest = { /* Modal bloqueante */ },
             icon = {
@@ -261,7 +244,7 @@ fun RegistroIncidenciasApp() {
             confirmButton = {
                 TextButton(
                     onClick = {
-                        mostrarDialogo = false
+                        vm.cerrarDialogoYLimpiar()
                         activity?.finish()
                     }
                 ) {
