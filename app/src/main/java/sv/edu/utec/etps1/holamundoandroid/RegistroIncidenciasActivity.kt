@@ -2,13 +2,13 @@
 * ============================================================================
 * CONTROL DE VERSIONES
 * ============================================================================
-* Estado           : MODIFICACIÓN / INTEGRACIÓN SEMANA 16
+* Estado           : MODIFICACIÓN / INTEGRACIÓN SEMANA 18
 * Archivo          : RegistroIncidenciasActivity.kt
 * Ruta             : app/src/main/java/sv/edu/utec/etps1/holamundoandroid/RegistroIncidenciasActivity.kt
-* Versión          : V0.14
-* Fecha            : 2026-11-14
-* Propósito Técnico: Desacoplamiento del estado del formulario y eventos de UI
-*                    mediante IncidenciaViewModel (Unidirectional Data Flow).
+* Versión          : V0.15
+* Fecha            : 2026-12-01
+* Propósito Técnico: Persistencia local de incidencias con Room y visualización
+*                    en tiempo real del historial guardado en SQLite.
 * ============================================================================
 */
 package sv.edu.utec.etps1.holamundoandroid
@@ -37,6 +37,9 @@ import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -44,6 +47,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -72,15 +77,14 @@ fun RegistroIncidenciasApp(vm: IncidenciaViewModel = viewModel()) {
     val context = LocalContext.current
     val activity = context as? Activity
 
-    // ======================================================
-    // VARIABLES SIMULADAS DE USUARIO
-    // ======================================================
+    // Variables simuladas de usuario
     val usuarioSimulado = "Antonio Orellana"
     val departamentoSimulado = "Contabilidad"
 
-    // ======================================================
-    // ESTADO EXCLUSIVO DE UI (SCROLL)
-    // ======================================================
+    // Lista persistente observada desde Room (SQLite)
+    val listaIncidencias by vm.incidenciasGuardadas.collectAsState()
+
+    // Estado exclusivo de UI (Scroll)
     val scrollState = rememberScrollState()
 
     Column(
@@ -93,9 +97,7 @@ fun RegistroIncidenciasApp(vm: IncidenciaViewModel = viewModel()) {
         verticalArrangement = Arrangement.Top
     ) {
 
-        // ==================================================
-        // SALUDO PERSONALIZADO
-        // ==================================================
+        // Saludo personalizado
         Text(
             text = "¡Hola, $usuarioSimulado! 👋",
             style = MaterialTheme.typography.headlineSmall,
@@ -117,16 +119,12 @@ fun RegistroIncidenciasApp(vm: IncidenciaViewModel = viewModel()) {
             modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
         )
 
-        // ==================================================
-        // TABLERO DE DIAGNÓSTICO: SENSOR ACELERÓMETRO (SEMANA 12)
-        // ==================================================
+        // Tablero de diagnóstico: Sensor Acelerómetro (Semana 12)
         SensorAcelerometroCard(
             modifier = Modifier.padding(bottom = 16.dp)
         )
 
-        // ==================================================
-        // CAMPO 1: TÍTULO CONECTADO AL VIEWMODEL
-        // ==================================================
+        // Campo 1: Título
         OutlinedTextField(
             value = vm.tituloProblem,
             onValueChange = vm::actualizarTitulo,
@@ -145,9 +143,7 @@ fun RegistroIncidenciasApp(vm: IncidenciaViewModel = viewModel()) {
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // ==================================================
-        // CAMPO 2: DESCRIPCIÓN CONECTADA AL VIEWMODEL
-        // ==================================================
+        // Campo 2: Descripción
         OutlinedTextField(
             value = vm.descripcionProblem,
             onValueChange = vm::actualizarDescripcion,
@@ -165,16 +161,13 @@ fun RegistroIncidenciasApp(vm: IncidenciaViewModel = viewModel()) {
             maxLines = 4
         )
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
-        // ==================================================
-        // BOTONES DE ACCIÓN (CANCELAR Y REPORTAR)
-        // ==================================================
+        // Botones de acción (Cancelar y Reportar)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            // Botón Cancelar
             OutlinedButton(
                 onClick = {
                     activity?.finish()
@@ -193,10 +186,13 @@ fun RegistroIncidenciasApp(vm: IncidenciaViewModel = viewModel()) {
 
             Spacer(modifier = Modifier.width(12.dp))
 
-            // Botón Reportar (Delega validación al ViewModel)
             Button(
                 onClick = {
-                    if (!vm.intentarReportar()) {
+                    val guardado = vm.intentarReportar(
+                        usuario = usuarioSimulado,
+                        departamento = departamentoSimulado
+                    )
+                    if (!guardado) {
                         Toast.makeText(context, "Por favor completa todos los campos", Toast.LENGTH_SHORT).show()
                     }
                 },
@@ -212,12 +208,69 @@ fun RegistroIncidenciasApp(vm: IncidenciaViewModel = viewModel()) {
                 Text("Reportar")
             }
         }
+
+        Spacer(modifier = Modifier.height(24.dp))
+        HorizontalDivider()
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // ======================================================
+        // LISTADO PERSISTENTE DESDE ROOM / SQLITE (SEMANA 18)
+        // ======================================================
+        Text(
+            text = "Incidencias Guardadas (${listaIncidencias.size})",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF5A1533),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        if (listaIncidencias.isEmpty()) {
+            Text(
+                text = "Aún no hay incidencias registradas en la base local.",
+                fontSize = 13.sp,
+                color = Color.Gray,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp)
+            )
+        } else {
+            listaIncidencias.forEach { item ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5))
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text(
+                            text = "INCD-${item.id.toString().padStart(3, '0')} · ${item.titulo}",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = Color(0xFF5A1533)
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = item.descripcion,
+                            fontSize = 13.sp,
+                            color = Color.DarkGray
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Reportado por: ${item.usuario} (${item.departamento})",
+                            fontSize = 11.sp,
+                            color = Color(0xFF1976D2)
+                        )
+                    }
+                }
+            }
+        }
     }
 
-    // ======================================================
-    // POPUP DE CONFIRMACIÓN (AlertDialog)
-    // ======================================================
+    // PopUp de confirmación
     if (vm.mostrarDialogo) {
+        val ultimoId = listaIncidencias.firstOrNull()?.id ?: 1
         AlertDialog(
             onDismissRequest = { /* Modal bloqueante */ },
             icon = {
@@ -225,7 +278,9 @@ fun RegistroIncidenciasApp(vm: IncidenciaViewModel = viewModel()) {
                     imageVector = Icons.Default.CheckCircle,
                     contentDescription = "Éxito",
                     tint = Color(0xFF2E7D32),
-                    modifier = Modifier.height(40.dp).width(40.dp)
+                    modifier = Modifier
+                        .height(40.dp)
+                        .width(40.dp)
                 )
             },
             title = {
@@ -237,7 +292,7 @@ fun RegistroIncidenciasApp(vm: IncidenciaViewModel = viewModel()) {
             },
             text = {
                 Text(
-                    text = "Tu número de incidencia es INCD-001.\n\nPronto nos comunicaremos para darle seguimiento a tu solicitud.",
+                    text = "Tu número de incidencia es INCD-${ultimoId.toString().padStart(3, '0')}.\n\nSe ha guardado en la base de datos local.",
                     fontSize = 14.sp
                 )
             },
@@ -245,7 +300,6 @@ fun RegistroIncidenciasApp(vm: IncidenciaViewModel = viewModel()) {
                 TextButton(
                     onClick = {
                         vm.cerrarDialogoYLimpiar()
-                        activity?.finish()
                     }
                 ) {
                     Text(

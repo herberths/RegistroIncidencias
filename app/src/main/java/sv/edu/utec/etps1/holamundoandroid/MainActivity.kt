@@ -176,7 +176,7 @@ fun PantallaPrincipal() {
 
         // VERSIÓN ACTUALIZADA
         Text(
-            text = "VRSN 0.4 02112026 1640",
+            text = "VRSN 0.5 01122026 2315",
             color = Color.White.copy(alpha = 0.7f),
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium
