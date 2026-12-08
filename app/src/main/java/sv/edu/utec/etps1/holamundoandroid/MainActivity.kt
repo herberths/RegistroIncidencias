@@ -5,12 +5,12 @@
 * Estado           : MODIFICACIÓN
 * Archivo          : MainActivity.kt
 * Ruta             : app/src/main/java/sv/edu/utec/etps1/holamundoandroid/MainActivity.kt
-* Versión anterior : V0.3
-* Nueva versión    : V0.4
-* Fecha            : 2026-11-02
-* Propósito Técnico: Instrumentación de callbacks del ciclo de vida de la Activity
-*                    con Log.d bajo la etiqueta TPIS1_LIFECYCLE para la bitácora
-*                    evaluada de la Semana 14.
+* Versión anterior : V0.4
+* Nueva versión    : V0.5
+* Fecha            : 2026-12-07
+* Propósito Técnico: Integración del escudo institucional UTEC en la pantalla
+*                    principal manteniendo la bitácora del ciclo de vida
+*                    TPIS1_LIFECYCLE.
 * ============================================================================
 */
 package sv.edu.utec.etps1.holamundoandroid
@@ -20,12 +20,15 @@ import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Badge
@@ -40,7 +43,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -98,10 +103,22 @@ fun PantallaPrincipal() {
     val context = LocalContext.current
 
     Column(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
+        // LOGO UTEC
+        Image(
+            painter = painterResource(id = R.drawable.logo_utec_01),
+            contentDescription = "Escudo Universidad Tecnológica de El Salvador",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(160.dp)
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
         // MATERIA
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
@@ -176,7 +193,7 @@ fun PantallaPrincipal() {
 
         // VERSIÓN ACTUALIZADA
         Text(
-            text = "VRSN 0.5 01122026 2315",
+            text = "VRSN 0.6 07122026 2000",
             color = Color.White.copy(alpha = 0.7f),
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium
